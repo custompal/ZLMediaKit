@@ -43,7 +43,8 @@ MP4Recorder::~MP4Recorder() {
 void MP4Recorder::createFile() {
     closeFile();
     auto date = getTimeStr("%Y-%m-%d");
-    auto file_name = date + "-" + getTimeStr("%H-%M-%S") + "-" + std::to_string(_file_index++) + ".mp4";
+    auto stream_name = _info.stream.empty() ? _info.app : _info.stream;
+    auto file_name = stream_name + "-pttcameras28181." + date + "-" + getTimeStr("%H-%M-%S") + ".mp4";
     auto full_path = _info.folder + date + "/" + file_name;
     auto full_path_tmp = _info.folder + date + "/." + file_name;
 
@@ -53,7 +54,7 @@ void MP4Recorder::createFile() {
     _info.file_name = file_name;
     _info.file_path = full_path;
     GET_CONFIG(string, appName, Record::kAppName);
-    _info.url = appName + "/" + _info.app + "/" + _info.stream + "/" + date + "/" + file_name;
+    _info.url = appName + "/" + date + "/" + file_name;
 
     try {
         _muxer = std::make_shared<MP4Muxer>();

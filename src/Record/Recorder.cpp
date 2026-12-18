@@ -62,12 +62,7 @@ string Recorder::getRecordPath(Recorder::type type, const MediaTuple& tuple, con
         case Recorder::type_mp4: {
             GET_CONFIG(string, recordPath, Protocol::kMP4SavePath);
             GET_CONFIG(string, recordAppName, Record::kAppName);
-            string mp4FilePath;
-            if (enableVhost) {
-                mp4FilePath = tuple.vhost + "/" + recordAppName + "/" + tuple.app + "/" + tuple.stream + "/";
-            } else {
-                mp4FilePath = recordAppName + "/" + tuple.app + "/" + tuple.stream + "/";
-            }
+            string mp4FilePath = recordAppName + "/";
             //Here we use the customized file path.
             if (!customized_path.empty()) {
                 return File::absolutePath(mp4FilePath, customized_path);
