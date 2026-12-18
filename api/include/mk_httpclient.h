@@ -241,6 +241,17 @@ API_EXPORT void API_CALL mk_http_requester_set_cb2(mk_http_requester ctx,on_mk_h
  */
 API_EXPORT void API_CALL mk_http_requester_start(mk_http_requester ctx,const char *url, float timeout_second);
 
+/**
+ * 启用 HTTPS 对端证书链与主机名校验；进程级且不可关闭，调用方应在首次 HTTPS 请求前启用。
+ */
+API_EXPORT void API_CALL mk_http_enable_verify_peer(void);
+
+/**
+ * 为 HTTPS 客户端追加私有 CA 证书文件（PEM/DER）；成功返回 0，失败返回 -1。
+ * 只影响客户端默认 context，不修改服务端证书。
+ */
+API_EXPORT int API_CALL mk_http_add_ca_file(const char *path);
+
 #ifdef __cplusplus
 }
 #endif

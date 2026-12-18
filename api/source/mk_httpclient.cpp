@@ -13,6 +13,8 @@
 #include "Util/logger.h"
 #include "Http/HttpDownloader.h"
 #include "Http/HttpRequester.h"
+#include "Util/SSLBox.h"
+#include "Util/SSLUtil.h"
 
 using namespace std;
 using namespace toolkit;
@@ -152,3 +154,29 @@ API_EXPORT void API_CALL mk_http_requester_start(mk_http_requester ctx,const cha
     (*obj)->sendRequest(url);
 }
 
+API_EXPORT void API_CALL mk_http_enable_verify_peer(void) {
+#if defined(ENABLE_OPENSSL)
+    toolkit::SSL_Initor::Instance().ignoreInvalidCertificate(false);
+#else
+#endif
+}
+
+API_EXPORT int API_CALL mk_http_add_ca_file(const char *path) {
+#if defined(ENABLE_OPENSSL)
+    if (!path || !path[0]) {
+        return -1;
+    }
+    auto certs = toolkit::SSLUtil::loadPublicKey(path, "", true);
+    if (certs.empty()) {
+        return -1;
+    }
+    bool ok = true;
+    for (auto &cert : certs) {
+        ok = toolkit::SSL_Initor::Instance().trustCertificate(cert.get(), false) && ok;
+    }
+    return ok ? 0 : -1;
+#else
+    (void)path;
+    return -1;
+#endif
+}
