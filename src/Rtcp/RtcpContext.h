@@ -120,6 +120,30 @@ public:
      */
     virtual size_t getLostInterval();
 
+    /**
+     * 获取收到或发送的rtp的字节数
+     * Get the number of bytes of rtp received or sent
+     */
+    size_t getBytes() const { return _bytes; }
+
+    /**
+     * 获取收到或发送的rtp的个数
+     * Get the number of rtp received or sent
+     */
+    size_t getPackets() const { return _packets; }
+
+    /**
+     * 获取上次的rtp时间戳,毫秒(采样数)
+     * Get the last rtp timestamp, milliseconds (sample count)
+     */
+    uint32_t getLastRtpStamp() const { return _last_rtp_stamp; }
+
+    /**
+     * 获取上次的ntp时间戳,毫秒
+     * Get the last ntp timestamp, milliseconds
+     */
+    uint64_t getLastNtpStampMs() const { return _last_ntp_stamp_ms; }
+
 protected:
     // 收到或发送的rtp的字节数  [AUTO-TRANSLATED:a38d88a9]
     // Number of bytes of rtp received or sent
@@ -172,6 +196,15 @@ public:
     void onRtcp(RtcpHeader *rtcp) override;
 
 private:
+    // Signed cumulative loss; duplicates or late packets may make it negative.
+    int64_t getLostSigned() const;
+
+    // RFC 3550 6.4.1 fraction lost: lost * 256 / expected of one interval,
+    // 0 when nothing was expected or the interval lost count is negative
+    // (late or duplicated packets), at most 255.
+    static uint8_t getLossFraction(int64_t lost_interval, int64_t expected_interval);
+
+private:
     // 时间戳抖动值  [AUTO-TRANSLATED:8100680c]
     // Timestamp jitter value
     double _jitter = 0;
@@ -195,10 +228,16 @@ private:
     uint64_t _last_rtp_sys_stamp = 0;
     // 上次统计的丢包总数  [AUTO-TRANSLATED:242e75ed]
     // Last total number of lost packets counted
-    size_t _last_lost = 0;
+    // Signed so duplicates can be represented without wrapping.
+    int64_t _last_lost = 0;
     // 上次统计应收rtp包总数  [AUTO-TRANSLATED:eb2d5f4d]
     // Last total number of rtp packets that should be received counted
     size_t _last_expected = 0;
+    // Baseline of the RR fraction-lost interval. Kept apart from
+    // _last_lost/_last_expected so loss-rate queries (getLossRate via the
+    // HTTP API) do not shorten the RR reporting interval.
+    int64_t _rr_last_lost = 0;
+    int64_t _rr_last_expected = 0;
     // 上次收到sr包时计算出的Last SR timestamp  [AUTO-TRANSLATED:fdec069e]
     // Last SR timestamp calculated when the last SR packet was received
     uint32_t _last_sr_lsr = 0;

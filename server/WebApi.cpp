@@ -2680,6 +2680,7 @@ void installWebApi() {
     api_regist("/index/api/pauseStream", [](API_ARGS_JSON_ASYNC) {
         CHECK_SECRET();
         CHECK_ARGS("vhost", "app", "stream");
+        bool pause = allArgs["pause"].empty() ? true : allArgs["pause"].as<bool>();
         
         std::string vhost = allArgs["vhost"];
         std::string app = allArgs["app"];
@@ -2694,7 +2695,7 @@ void installWebApi() {
         }
         
         player_proxy->getPoller()->async([=]() mutable {
-            player_proxy->MediaPlayer::pause(true);
+            player_proxy->MediaPlayer::pause(pause);
             val["result"] = 0;
             val["msg"] = "success";
             val["code"] = API::Success;

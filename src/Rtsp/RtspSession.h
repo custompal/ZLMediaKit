@@ -163,6 +163,8 @@ private:
     // 配合onRcvPeerUdpData使用  [AUTO-TRANSLATED:811d2d1a]
     // Used in conjunction with onRcvPeerUdpData
     void startListenPeerUdpData(int track_idx);
+    // 校验udp数据携带的interleaved是否属于本会话已SETUP的track
+    bool checkUdpInterleaved(int interleaved, int &track_idx) const;
     // //rtsp专有认证相关////  [AUTO-TRANSLATED:0f021bb5]
     // // RTSP specific authentication related ////
     // 认证成功  [AUTO-TRANSLATED:e1bafff3]
@@ -200,9 +202,12 @@ private:
     void getRtpTrackInfo(bool use_gop);
 
 private:
-    // 是否已经触发on_play事件  [AUTO-TRANSLATED:49c937ce]
-    // Whether the on_play event has been triggered
+    // 是否on_play鉴权已通过  [AUTO-TRANSLATED:49c937ce]
+    // Whether the on_play authentication has passed
     bool _emit_on_play = false;
+    // 是否on_play鉴权进行中  [AUTO-TRANSLATED:49c937cf]
+    // Whether the on_play authentication is in progress
+    bool _on_play_pending = false;
     bool _send_sr_rtcp[2] = {true, true};
     // 断连续推延时  [AUTO-TRANSLATED:13ad578a]
     // Delay in continuous pushing

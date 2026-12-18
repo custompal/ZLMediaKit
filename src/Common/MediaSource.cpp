@@ -81,6 +81,7 @@ MediaSource::MediaSource(const string &schema, const MediaTuple& tuple): _tuple(
     if (!enableVhost || _tuple.vhost.empty()) {
         _tuple.vhost = DEFAULT_VHOST;
     }
+    _tuple.check();
     _schema = schema;
     _create_stamp = time(NULL);
 }
@@ -135,7 +136,13 @@ vector<Track::Ptr> MediaSource::getTracks(bool ready) const {
     if (!listener) {
         return vector<Track::Ptr>();
     }
-    return listener->getMuxer(const_cast<MediaSource &>(*this))->getTracks(ready);
+    try {
+        auto muxer = listener->getMuxer(const_cast<MediaSource &>(*this));
+        return muxer->getTracks(ready);
+    } catch (std::exception &ex) {
+        WarnL << "getTracks failed: " << ex.what();
+        return vector<Track::Ptr>();
+    }
 }
 
 void MediaSource::setListener(const std::weak_ptr<MediaSourceEvent> &listener){
