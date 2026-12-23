@@ -43,11 +43,15 @@ set(GATING_TESTS
   test_av1_rtmp
   test_amf
   test_hls_cookie_data
+  test_hls_master_playlist
   test_http_cookie_path_bounds
   test_media_source_tracks
   test_rtcp_xr_bounds
+  test_rtcp_sdes_bounds
   test_rtmp_audio_bounds
   test_rtp_session_bounds
+  test_rtp_reassembly_bounds
+  test_srt_crypto_bounds
   test_sortor
   test_stun_attribute_bounds
   test_webrtc_regression)
@@ -65,6 +69,13 @@ foreach(TEST_SRC ${TEST_SRC_LIST})
   if(NOT TARGET ZLMediaKit::WebRTC)
     # 暂时过滤掉依赖 WebRTC 的测试模块
     if("${TEST_EXE_NAME}" MATCHES "test_rtcp_nack|test_webrtc_regression|test_turn_allocation|test_stun_attribute_bounds")
+      continue()
+    endif()
+  endif()
+
+  if(NOT TARGET ZLMediaKit::SRT)
+    # SRT 未开启时跳过依赖 srt 头的用例
+    if("${TEST_EXE_NAME}" MATCHES "test_srt_crypto_bounds")
       continue()
     endif()
   endif()
