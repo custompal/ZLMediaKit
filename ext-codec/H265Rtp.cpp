@@ -267,7 +267,9 @@ void H265RtpDecoder::outputFrame(const RtpPacket::Ptr &rtp, const H265Frame::Ptr
     if (frame->dropAble()) {
         // 不参与dts生成  [AUTO-TRANSLATED:dff3b747]
         // Not involved in dts generation
-        frame->_dts = frame->_pts;
+        // 但有B帧时也不能直接使用pts，否则dts会来回跳变
+        // But the pts can not be used directly if there are B-frames, otherwise the dts jumps back and forth
+        frame->_dts = _dts_generator.peekDts(frame->_pts);
     } else {
         // rtsp没有dts，那么根据pts排序算法生成dts  [AUTO-TRANSLATED:f37c17f3]
         // rtsp does not have dts, so dts is generated according to the pts sorting algorithm
@@ -396,22 +398,26 @@ bool H265RtpEncoder::inputFrame(const Frame::Ptr &frame) {
         }
         inputFrame_l(frame, true);
     } else {
-        if (_last_frame) {
+        // 先切换缓存帧再打包, 保证打包异常时不会反复重试同一帧
+        // Swap the cached frame before packing so a packing error does not retry the same frame forever
+        auto last_frame = std::move(_last_frame);
+        _last_frame = Frame::getCacheAbleFrame(frame);
+        if (last_frame) {
             // 如果时间戳发生了变化，那么markbit才置true  [AUTO-TRANSLATED:19b68429]
             // If the timestamp changes, then markbit is set to true
-            inputFrame_l(_last_frame, _last_frame->pts() != frame->pts());
+            inputFrame_l(last_frame, last_frame->pts() != frame->pts());
         }
-        _last_frame = Frame::getCacheAbleFrame(frame);
     }
     return true;
 }
 
 void H265RtpEncoder::flush() {
-    if (_last_frame) {
+    auto last_frame = std::move(_last_frame);
+    _last_frame = nullptr;
+    if (last_frame) {
         // 如果时间戳发生了变化，那么markbit才置true  [AUTO-TRANSLATED:6b1d0fe0]
         // If the timestamp changes, then markbit is set to true
-        inputFrame_l(_last_frame, true);
-        _last_frame = nullptr;
+        inputFrame_l(last_frame, true);
     }
 }
 

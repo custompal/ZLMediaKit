@@ -8,6 +8,7 @@
  * may be found in the AUTHORS file in the root of the source tree.
  */
 
+#include <algorithm>
 #include "Stamp.h"
 
 // 时间戳最大允许跳变3秒，主要是防止网络抖动导致的跳变  [AUTO-TRANSLATED:144154de]
@@ -92,8 +93,15 @@ void Stamp::syncTo(Stamp &other, int count) {
     _sync_master = &other;
 }
 
+void Stamp::follow(Stamp &other) {
+    _follow = &other;
+}
+
 void Stamp::needSync() {
     ++_need_sync;
+    if (_follow) {
+        _follow_dts = _follow->_last_dts_in;
+    }
 }
 
 void Stamp::enableRollback(bool flag) {
@@ -106,6 +114,9 @@ void Stamp::reset() {
     _last_dts_in = 0;
     _last_dts_out = 0;
     _last_pts_out = 0;
+    _need_sync = 0;
+    _sync_master = nullptr;
+    _follow = nullptr;
 }
 
 // 限制dts回退  [AUTO-TRANSLATED:6bc53b31]
@@ -133,6 +144,21 @@ void Stamp::revise(int64_t dts, int64_t pts, int64_t &dts_out, int64_t &pts_out,
 // Audio and video timestamp synchronization
 void Stamp::revise_l(int64_t dts, int64_t pts, int64_t &dts_out, int64_t &pts_out, bool modifyStamp) {
     revise_l2(dts, pts, dts_out, pts_out, modifyStamp);
+    if (_follow && !modifyStamp && !_playback) {
+        // 自己的时间戳跳变后，等对方的下一帧才能确定是否整个流都跳变；对方中断时，保持自己的时间戳
+        // After the timestamp of itself jumps, whether the whole stream jumps is unknown until the next frame of the other one;
+        // keep the timestamp of itself when the other one is interrupted
+        if (_follow->_last_dts_in != _follow_dts) {
+            _follow_dts = _follow->_last_dts_in;
+            int64_t dts_diff = _last_dts_in - _follow_dts;
+            // 相差太大时，说明只有其中一个跳变了
+            // If the difference is too large, only one of them jumps
+            if (ABS(dts_diff) < 2000) {
+                _relative_stamp = _follow->_relative_stamp + dts_diff;
+            }
+        }
+        return;
+    }
     if (!_sync_master || modifyStamp || _playback) {
         // 自动生成时间戳或回放或同步完毕  [AUTO-TRANSLATED:a0b8f8bd]
         // Automatically generate timestamps or playback or synchronization is complete
@@ -241,6 +267,21 @@ int64_t Stamp::getRelativeStamp() const {
     return _relative_stamp;
 }
 
+void StampSync::addTrack(bool is_video, Stamp &stamp) {
+    auto &first = _first[is_video];
+    if (first) {
+        stamp.follow(*first);
+        return;
+    }
+    first = &stamp;
+    if (_first[true] && _first[false]) {
+        // 就绪前缓存的帧先输出视频，如果由音频比较，音频输出缓存时会被误认为落后；且视频的间隔更大，自己比较才能及时处理
+        // The cached video frames are output first, so the audio would be regarded as falling behind when its cache is output if the
+        // audio is compared; and the interval of the video is larger, so it is handled in time only if the video is compared
+        _first[true]->syncTo(*_first[false]);
+    }
+}
+
 bool DtsGenerator::getDts(uint64_t pts, uint64_t &dts) {
     bool ret = false;
     if (pts == _last_pts) {
@@ -273,6 +314,20 @@ bool DtsGenerator::getDts(uint64_t pts, uint64_t &dts) {
     // Record the last pts
     _last_pts = pts;
     return ret;
+}
+
+uint64_t DtsGenerator::peekDts(uint64_t pts) const {
+    if (pts == _last_pts && _last_dts) {
+        // 与上一帧画面时间戳相同
+        // The same timestamp as the last picture
+        return _last_dts;
+    }
+    if (_sorter_max_size > 1 && _pts_sorter.size() >= _sorter_max_size) {
+        // 与getDts_l中有B帧时的算法一致
+        // The same algorithm as getDts_l if there are B-frames
+        return (std::min)(*_pts_sorter.begin() + _dts_pts_offset, pts);
+    }
+    return pts;
 }
 
 // 该算法核心思想是对pts进行排序，排序好的pts就是dts。  [AUTO-TRANSLATED:efb36e04]
