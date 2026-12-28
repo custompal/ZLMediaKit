@@ -123,6 +123,9 @@ API_EXPORT uint16_t API_CALL mk_media_info_get_port(const mk_media_info ctx);
 // MediaSource对象的C映射  [AUTO-TRANSLATED:feb50a09]
 // MediaSource object's C mapping
 typedef struct mk_media_source_t *mk_media_source;
+// 强引用持有的 MediaSource 句柄；在异步推流/停止期间保持源存活，使用后必须 release。
+// Strongly-retained MediaSource handle; keeps the source alive during async send/stop and must be released.
+typedef struct mk_media_source_ref_t *mk_media_source_ref;
 // 查找MediaSource的回调函数  [AUTO-TRANSLATED:e8b54cf9]
 // Callback function to find MediaSource
 typedef void(API_CALL *on_mk_media_source_find_cb)(void *user_data, const mk_media_source ctx);
@@ -228,6 +231,15 @@ API_EXPORT mk_media_source API_CALL mk_media_source_find2(const char *schema,
                                                           const char *app,
                                                           const char *stream,
                                                           int from_mp4);
+// Find and retain a MediaSource; returns NULL when not found.
+API_EXPORT mk_media_source_ref API_CALL mk_media_source_find_ref(const char *schema, const char *vhost,
+                                                                 const char *app, const char *stream, int from_mp4);
+// Borrowed source pointer valid until the retaining handle is released.
+API_EXPORT mk_media_source API_CALL mk_media_source_ref_get(const mk_media_source_ref ref);
+// Release a retained MediaSource handle.
+API_EXPORT void API_CALL mk_media_source_ref_release(mk_media_source_ref ref);
+// Stop RTP sending on the source owner poller; the retained source stays alive until the task completes.
+API_EXPORT void API_CALL mk_media_source_stop_send_rtp_async(const mk_media_source_ref ref);
 //MediaSource::for_each_media()
 API_EXPORT void API_CALL mk_media_source_for_each(void *user_data, on_mk_media_source_find_cb cb, const char *schema,
                                                   const char *vhost, const char *app, const char *stream);

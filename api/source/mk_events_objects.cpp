@@ -344,7 +344,7 @@ API_EXPORT void API_CALL mk_media_source_start_send_rtp3(const mk_media_source c
 }
 API_EXPORT void API_CALL mk_media_source_start_send_rtp4(const mk_media_source ctx, const char *dst_url, uint16_t dst_port, const char *ssrc, int con_type, mk_ini options, on_mk_media_source_send_rtp_result cb,void *user_data, on_user_data_free user_data_free) {
     assert(ctx && dst_url && ssrc);
-    MediaSource *src = (MediaSource *)ctx;
+    auto src = ((MediaSource *)ctx)->shared_from_this();
 
     MediaSourceEvent::SendRtpArgs args;
     args.dst_url = dst_url;
@@ -367,7 +367,7 @@ API_EXPORT void API_CALL mk_media_source_start_send_rtp4(const mk_media_source c
     args.enable_origin_recv_limit = (*ini_ptr)["enable_origin_recv_limit"].empty() ? false : (*ini_ptr)["enable_origin_recv_limit"].as<bool>();
     std::shared_ptr<void> ptr(
         user_data, user_data_free ? user_data_free : [](void *) {});
-    src->getOwnerPoller()->async([=]() mutable {
+    src->getOwnerPoller()->async([src, args, cb, ptr]() mutable {
         src->startSendRtp(args, [cb, ptr](uint16_t local_port, const SockException &ex) {
             if (cb) {
                 cb(ptr.get(), local_port, ex.getErrCode(), ex.what());
@@ -402,6 +402,43 @@ API_EXPORT mk_media_source API_CALL mk_media_source_find2(const char *schema,
     assert(schema && vhost && app && stream);
     auto src = MediaSource::find(schema, vhost, app, stream, from_mp4);
     return (mk_media_source)src.get();
+}
+
+struct mk_media_source_ref_t {
+    MediaSource::Ptr src;
+};
+
+API_EXPORT mk_media_source_ref API_CALL mk_media_source_find_ref(const char *schema, const char *vhost,
+                                                                 const char *app, const char *stream, int from_mp4) {
+    assert(schema && vhost && app && stream);
+    auto src = MediaSource::find(schema, vhost, app, stream, from_mp4);
+    if (!src) {
+        return nullptr;
+    }
+    auto *ref = new mk_media_source_ref_t;
+    ref->src = std::move(src);
+    return ref;
+}
+
+API_EXPORT mk_media_source API_CALL mk_media_source_ref_get(const mk_media_source_ref ref) {
+    return ref && ref->src ? (mk_media_source)ref->src.get() : nullptr;
+}
+
+API_EXPORT void API_CALL mk_media_source_ref_release(mk_media_source_ref ref) {
+    delete ref;
+}
+
+API_EXPORT void API_CALL mk_media_source_stop_send_rtp_async(const mk_media_source_ref ref) {
+    if (!ref || !ref->src) {
+        return;
+    }
+    auto src = ref->src;
+    src->getOwnerPoller()->async([src]() {
+        src->stopSendRtp("");
+        // startSendRtp 的回调在 sender 插入前触发；回调返回后 ZLM 还会向 owner poller
+        // 投递一次 sender 插入任务，因此再排一个停止任务覆盖该尾部窗口。
+        src->getOwnerPoller()->async([src]() { src->stopSendRtp(""); });
+    });
 }
 
 API_EXPORT void API_CALL mk_media_source_for_each(void *user_data, on_mk_media_source_find_cb cb, const char *schema,
