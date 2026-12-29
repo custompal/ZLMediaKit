@@ -40,7 +40,9 @@ find_package(PCAP QUIET)
 # candidates: test_vp9_rtp currently fails and will be added once fixed; test_rtcp_nack is built
 # only with WebRTC enabled and is not verified yet.
 set(GATING_TESTS
+  test_api_secret
   test_av1_rtmp
+  test_dts_generator
   test_amf
   test_h26x_short_frame
   test_rtp_sei_dts
@@ -49,6 +51,7 @@ set(GATING_TESTS
   test_mp4_open_missing_file
   test_mp4_record_split
   test_http_cookie_path_bounds
+  test_http_string_body
   test_mp4_multi_audio_track
   test_media_source_tracks
   test_mp4_vod_path_limit
@@ -62,10 +65,14 @@ set(GATING_TESTS
   test_mp4_send_rtp_tail
   test_rtp_session_bounds
   test_rtp_reassembly_bounds
+  test_mp4_vod_concurrent
+  test_rtsp_play_track
   test_session_media_info
   test_srt_caller_port
   test_srt_crypto_bounds
+  test_srt_packet_bounds
   test_sortor
+  test_sdp_parser
   test_stun_attribute_bounds
   test_ice_agent_response
   test_webrtc_regression
@@ -90,7 +97,7 @@ foreach(TEST_SRC ${TEST_SRC_LIST})
 
   if(NOT TARGET ZLMediaKit::SRT)
     # SRT 未开启时跳过依赖 srt 头的用例
-    if("${TEST_EXE_NAME}" MATCHES "test_srt_caller_port|test_srt_crypto_bounds")
+    if("${TEST_EXE_NAME}" MATCHES "test_srt_caller_port|test_srt_crypto_bounds|test_srt_packet_bounds")
       continue()
     endif()
   endif()
