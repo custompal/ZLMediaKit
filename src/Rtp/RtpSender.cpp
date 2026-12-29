@@ -273,10 +273,16 @@ void RtpSender::onConnect() {
 
     if (_args.con_type != MediaSourceEvent::SendRtpArgs::kVoiceTalk) {
         if (_args.con_type == MediaSourceEvent::SendRtpArgs::kTcpActive || _args.con_type == MediaSourceEvent::SendRtpArgs::kTcpPassive) {
-            // 关闭tcp no_delay并开启MSG_MORE, 提高发送性能  [AUTO-TRANSLATED:c0f4e378]
-            // Close TCP no_delay and enable MSG_MORE to improve sending performance
-            SockUtil::setNoDelay(_socket_rtp->rawFD(), false);
-            _socket_rtp->setSendFlags(SOCKET_DEFAULE_FLAGS | FLAG_MORE);
+            if (_args.recv_stream_id.empty()) {
+                // 关闭tcp no_delay并开启MSG_MORE, 提高发送性能  [AUTO-TRANSLATED:c0f4e378]
+                // Close TCP no_delay and enable MSG_MORE to improve sending performance
+                SockUtil::setNoDelay(_socket_rtp->rawFD(), false);
+                _socket_rtp->setSendFlags(SOCKET_DEFAULE_FLAGS | FLAG_MORE);
+            } else {
+                // 双向语音对讲对发送时延和抖动敏感，关闭 Nagle/MSG_MORE，保证每个 RTP 包独立及时发出。
+                SockUtil::setNoDelay(_socket_rtp->rawFD(), true);
+                _socket_rtp->setSendFlags(SOCKET_DEFAULE_FLAGS);
+            }
         } else if (_args.udp_rtcp_timeout) {
             createRtcpSocket();
         }
